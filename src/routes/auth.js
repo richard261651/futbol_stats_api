@@ -6,6 +6,70 @@ const { authenticateToken, JWT_SECRET } = require('../middleware/auth');
 
 const router = express.Router();
 
+// POST /api/auth/register
+router.post('/register', async (req, res) => {
+  try {
+    const { email, password, teamName, league, season, coach } = req.body;
+
+    if (!email || !password || !teamName || !coach) {
+      return res.status(400).json({ error: 'Email, contraseña, nombre del equipo y entrenador son obligatorios' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
+    }
+
+    // Check if email already exists
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return res.status(409).json({ error: 'Ya existe una cuenta con ese email' });
+    }
+
+    const hashedPassword = bcrypt.hashSync(password, 10);
+
+    // Create team + user in one transaction
+    const result = await prisma.$transaction(async (tx) => {
+      const team = await tx.team.create({
+        data: {
+          name: teamName,
+          league: league || 'Liga Local',
+          season: season || '2025/2026',
+          coach,
+          position: 1,
+        },
+      });
+
+      const user = await tx.user.create({
+        data: {
+          email,
+          password: hashedPassword,
+          role: 'coach',
+          teamId: team.id,
+        },
+      });
+
+      return { user, team };
+    });
+
+    const token = jwt.sign(
+      { userId: result.user.id, email: result.user.email, teamId: result.team.id, role: result.user.role },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.status(201).json({
+      token,
+      user: { id: result.user.id, email: result.user.email, role: result.user.role },
+      team: {
+        id: result.team.id, name: result.team.name, league: result.team.league,
+        season: result.team.season, coach: result.team.coach, position: result.team.position,
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error del servidor' });
+  }
+});
+
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
