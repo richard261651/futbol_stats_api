@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./data/futbol_stats.db"
+}
+
+model Team {
+  id        String   @id @default(uuid())
+  name      String
+  league    String
+  season    String
+  coach     String
+  position  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  users     User[]
+  players   Player[]
+  matches   Match[]
+  events    Event[]
+  standings Standing[]
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  role      String   @default("coach")
+  createdAt DateTime @default(now())
+
+  team      Team     @relation(fields: [teamId], references: [id])
+  teamId    String
+}
+
+model Player {
+  id        String   @id @default(uuid())
+  name      String
+  pos       String
+  num       Int
+  age       Int
+  goals     Int      @default(0)
+  assists   Int      @default(0)
+  matches   Int      @default(0)
+  rating    Float    @default(7.0)
+  yellow    Int      @default(0)
+  red       Int      @default(0)
+  minutes   Int      @default(0)
+  sortOrder Int      @default(0)
+  color     String   @default("#2979ff")
+  createdAt DateTime @default(now())
+
+  team      Team     @relation(fields: [teamId], references: [id])
+  teamId    String
+}
+
+model Match {
+  id          String   @id @default(uuid())
+  home        String
+  away        String
+  homeScore   Int?
+  awayScore   Int?
+  date        String
+  competition String   @default("Liga")
+  status      String   @default("upcoming")
+  scorers     String   @default("[]")
+  createdAt   DateTime @default(now())
+
+  team        Team     @relation(fields: [teamId], references: [id])
+  teamId      String
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  date        String
+  time        String?
+  type        String   @default("training")
+  description String   @default("")
+  duration    Int?
+  attendance  Int?
+  color       String   @default("#00e676")
+  createdAt   DateTime @default(now())
+
+  team        Team     @relation(fields: [teamId], references: [id])
+  teamId      String
+}
+
+model Standing {
+  id        String @id @default(uuid())
+  teamName  String
+  pos       Int
+  p         Int    @default(0)
+  g         Int    @default(0)
+  e         Int    @default(0)
+  pe        Int    @default(0)
+  gf        Int    @default(0)
+  gc        Int    @default(0)
+  pts       Int    @default(0)
+
+  team      Team   @relation(fields: [teamId], references: [id])
+  teamId    String
+}
